@@ -1,11 +1,11 @@
-// Güzin'in odası: buzdolabı listesi, kalpler, akşam dekorasyonu, Deniz'den mektuplar.
+// Güzin'in odası: buzdolabı listesi, yıldızlar (para birimi), akşam dekorasyonu.
 
 import { createStore, INC, DEL } from './store.js';
-import { ITEMS, WALLS, FLOORS, SHOP, ENVELOPE, STAGE, TRASH_CAP, defaultState, clampPos, spawnPos, thumbSVG, swatchSVG, itemOn, clockAngles } from './catalog.js';
+import { ITEMS, WALLS, FLOORS, SHOP, STAGE, TRASH_CAP, defaultState, clampPos, spawnPos, thumbSVG, swatchSVG, itemOn, clockAngles } from './catalog.js';
 import { roomSVG } from './room.js';
 import { setupServiceWorker } from './sw-update.js';
 import {
-  dayKey, uid, now, POSTIT_COLORS, POSTIT_PALETTE, hslToHex, inkFor, safeColor, fridgeList, unlockInfo, visibleNotes, unreadNotes,
+  dayKey, uid, now, POSTIT_COLORS, POSTIT_PALETTE, hslToHex, inkFor, safeColor, fridgeList, unlockInfo,
   esc, fmtDate, tilt, normalize, hourAt, dndActive, fmtDur, skyPhase,
   timerState, timerRemaining, mmss, hm, dayLabel, studySessions, studyTotals, BONUS, BONUS_MIN, DONE_GOAL,
 } from './logic.js';
@@ -18,7 +18,7 @@ let store = null;
 let S = null;
 let user = null;
 const ui = {
-  design: false, sel: null, tab: 'shop', sheet: null, letter: null, fresh: false,
+  design: false, sel: null, tab: 'shop', sheet: null,
   drag: null, pending: false, color: POSTIT_COLORS[0], delArm: null, delT: null,
   lastMin: '', lastHearts: null, pruned: false, swingUntil: 0,
   ptr: null, rub: 0, lastRub: 0, timerFired: null, timerTxt: '', logArm: null, logT: null,
@@ -84,7 +84,7 @@ function onError(e) {
   console.error(e);
   if (e && e.code === 'permission-denied') {
     $('#loading').hidden = true;
-    $('#deniedMsg').textContent = `Bu oda sadece Güzin ve Deniz için ♡ (${user?.email || 'bu hesap'} ile girdin)`;
+    $('#deniedMsg').textContent = `Bu hesapla (${user?.email || 'bu hesap'}) odaya girilemiyor.`;
     $('#denied').hidden = false;
   } else if (e && String(e.code || '').startsWith('auth/')) {
     $('#loginErr').textContent = 'Giriş olmadı, tekrar dener misin? (' + e.code + ')';
@@ -101,6 +101,8 @@ function prune() {
   const logLim = Date.now() - 183 * 864e5;
   for (const [id, e] of Object.entries(S.studyLog)) if ((e.start || 0) < logLim) ops.push([`studyLog.${id}`, DEL]);
   if (S.dnd && !dndActive(S)) ops.push(['dnd', DEL]);
+  // Mektup sistemi kaldırıldı; eski mektuplar silinir.
+  if (S.notes && Object.keys(S.notes).length) ops.push(['notes', DEL]);
   if (ops.length) act(ops);
 }
 
@@ -130,7 +132,7 @@ function render() {
 }
 
 function renderTop() {
-  const txt = `♡ ${S.hearts}`;
+  const txt = `⭐ ${S.hearts}`;
   const hb = $('#heartsBtn');
   if (hb.textContent !== txt) {
     hb.textContent = txt;
@@ -138,10 +140,6 @@ function renderTop() {
   }
   ui.lastHearts = S.hearts;
   $('#drHearts').textContent = txt;
-  const n = unreadNotes(S).length;
-  const b = $('#mailBadge');
-  b.hidden = !n;
-  b.textContent = n;
 }
 
 function renderRoom() {
@@ -151,7 +149,7 @@ function renderRoom() {
   syncFlyers();
   svg.innerHTML = roomSVG(S, {
     now: d, design: ui.design, selected: ui.design ? ui.sel : null,
-    postits: open.map(t => safeColor(t.color)), unread: unreadNotes(S).length,
+    postits: open.map(t => safeColor(t.color)),
     dnd: dndActive(S), swing: Date.now() < ui.swingUntil,
     overrides: ui.design ? null : { ...catOverrides(), ...flyerOverrides() }, photoData,
   });
@@ -179,7 +177,7 @@ function placeRoomCtrls() {
 }
 
 function statusLine(u) {
-  if (u.unlocked) return u.gift && !(u.taskOk && u.timeOk) ? '🎁 Deniz bugün dekorasyonu senin için açtı ♡' : '✨ Dekorasyon açık! Odanı süsleyebilirsin';
+  if (u.unlocked) return u.gift && !(u.taskOk && u.timeOk) ? '🎁 Bugün dekorasyon kilidi senin için açıldı' : '✨ Dekorasyon açık! Odanı süsleyebilirsin';
   if (u.listOk && !u.doneToday.length) return `🌙 Dekorasyon ${hourAt(u.hour)} açılıyor`;
   if (u.listOk) return `🌙 Liste bitti! Dekorasyon ${hourAt(u.hour)} açılıyor`;
   if (u.goal) return `🌙 Bugün ${u.doneToday.length} not bitirdin! Dekorasyon ${hourAt(u.hour)} açılıyor`;
@@ -191,16 +189,14 @@ function renderToday() {
   const u = unlockInfo(S, now());
   const total = u.open.length + u.doneToday.length;
   const done = u.doneToday.length;
-  const unread = unreadNotes(S).length;
   const minis = u.open.slice(0, 4).map(t => { const c = safeColor(t.color); return `<span class="mini" style="--c:${c};--tc:${inkFor(c)};--r:${tilt(t.id)}deg">${esc(t.text)}</span>`; }).join('')
     + (u.open.length > 4 ? `<span class="mini more">+${u.open.length - 4} not</span>` : '');
   $('#today').innerHTML = `
-    <div class="tl"><span>Bugün ♡ ${total ? `${done}/${total} not bitti` : 'buzdolabına not ekle'}</span><span class="mut small">her not +1 ♡</span></div>
+    <div class="tl"><span>Bugün ♡ ${total ? `${done}/${total} not bitti` : 'buzdolabına not ekle'}</span><span class="mut small">her not +1 ⭐</span></div>
     ${total ? `<div class="bar"><i style="width:${Math.round(done / total * 100)}%"></i></div>` : ''}
     ${minis ? `<div class="minis">${minis}</div>` : ''}
     <div class="st">${statusLine(u)}</div>
-    ${dndActive(S) ? `<div class="st">📚 Kapıda "Do not disturb" asılı · ${dndLabel()}</div>` : ''}
-    ${unread ? '<div class="mailnote">💌 Kapının önünde bir zarf var!</div>' : ''}`;
+    ${dndActive(S) ? `<div class="st">📚 Kapıda "Do not disturb" asılı · ${dndLabel()}</div>` : ''}`;
 }
 
 function renderDock() {
@@ -228,17 +224,14 @@ function renderDock() {
 function openSheet(name) {
   if (!S && name !== 'menu') return;
   ui.sheet = name;
-  if (name !== 'mail') ui.letter = null;
   document.querySelectorAll('.sheet').forEach(s => { s.hidden = s.id !== 'sheet-' + name; });
   $('#sheetBack').hidden = false;
-  $('#sheet-mail').dataset.letter = '';
   renderSheet();
   if (name === 'fridge' && matchMedia('(pointer:fine)').matches) setTimeout(() => $('#addText').focus(), 60);
 }
 
 function closeSheet() {
   ui.sheet = null;
-  ui.letter = null;
   document.querySelectorAll('.sheet').forEach(s => { s.hidden = true; });
   $('#sheetBack').hidden = true;
 }
@@ -246,7 +239,7 @@ function closeSheet() {
 function renderSheet() {
   if (!ui.sheet || !S) return;
   // Klasör sayfası dosya listesini sadece açılınca/gezinince okur (her güncellemede değil).
-  ({ fridge: renderFridge, info: renderInfo, mail: renderMail, menu: renderMenu, timer: renderTimerSheet,
+  ({ fridge: renderFridge, info: renderInfo, menu: renderMenu, timer: renderTimerSheet,
      photos: renderPhotos, trash: renderTrash, folder: () => {} })[ui.sheet]();
 }
 
@@ -255,11 +248,11 @@ function renderFridge() {
   const { open, doneToday } = fridgeList(S, day);
   const total = open.length + doneToday.length;
   $('#frProg').textContent = total
-    ? `${doneToday.length}/${total} bitti · her not +1 ♡ · ${BONUS_MIN}+ notun hepsi bitince +${BONUS} ♡`
-    : 'Biten her not +1 ♡';
+    ? `${doneToday.length}/${total} bitti · her not +1 ⭐ · ${BONUS_MIN}+ notun hepsi bitince +${BONUS} ⭐`
+    : 'Biten her not +1 ⭐';
   $('#postits').innerHTML = open.length
     ? open.map(t => `
-      <div class="postit" role="button" tabindex="0" style="--c:${safeColor(t.color)};--tc:${inkFor(safeColor(t.color))};--r:${tilt(t.id)}deg" data-tid="${t.id}">${esc(t.text)}${t.repeat ? '<i class="rep-i">↻ her gün</i>' : ''}${t.from === 'deniz' ? '<span class="from" title="Deniz yapıştırdı">D♡</span>' : ''}<button class="pt-del ${ui.delArm === t.id ? 'arm' : ''}" data-del="${t.id}" aria-label="Notu sil">${ui.delArm === t.id ? 'sil?' : '×'}</button></div>`).join('')
+      <div class="postit" role="button" tabindex="0" style="--c:${safeColor(t.color)};--tc:${inkFor(safeColor(t.color))};--r:${tilt(t.id)}deg" data-tid="${t.id}">${esc(t.text)}${t.repeat ? '<i class="rep-i">↻ her gün</i>' : ''}<button class="pt-del ${ui.delArm === t.id ? 'arm' : ''}" data-del="${t.id}" aria-label="Notu sil">${ui.delArm === t.id ? 'sil?' : '×'}</button></div>`).join('')
     : `<div class="fr-empty">${total ? 'Hepsi bitti! Aferin sana ♡' : 'Buzdolabı bomboş ♡<br>Bugün yapacaklarını aşağıya yaz'}</div>`;
   $('#doneList').innerHTML = doneToday.length
     ? '<h3>Bugün bitenler ♡</h3>' + doneToday.map(t => `<button class="done-it" data-undo="${t.id}"><s>${esc(t.text)}</s><span>geri al</span></button>`).join('')
@@ -271,61 +264,17 @@ function renderInfo() {
   const total = u.open.length + u.doneToday.length;
   $('#sheet-info').innerHTML = `
     <div class="sheet-head"><h2>Dekorasyon ♡</h2><button class="x" data-close aria-label="Kapat">×</button></div>
-    <p class="info-p">Şu an <b style="color:var(--acc)">${S.hearts} ♡</b> kalbin var. Biten her not <b>+1 ♡</b>, en az ${BONUS_MIN} notun hepsi bitince <b>+${BONUS} ♡</b> bonus.</p>
+    <p class="info-p">Şu an <b style="color:var(--acc)">${S.hearts} ⭐</b> yıldızın var. Biten her not <b>+1 ⭐</b>, en az ${BONUS_MIN} notun hepsi bitince <b>+${BONUS} ⭐</b> bonus.</p>
     <div class="checks">
       <div class="ck ${u.taskOk ? 'ok' : ''}"><b>${u.taskOk ? '✓' : '○'}</b> Notların hepsi bitti ${total ? `(${u.doneToday.length}/${total})` : ''} <span class="mut">ya da</span> bugün ${DONE_GOAL} not bitti (${Math.min(u.doneToday.length, DONE_GOAL)}/${DONE_GOAL})</div>
       <div class="ck ${u.timeOk ? 'ok' : ''}"><b>${u.timeOk ? '✓' : '○'}</b> Akşam oldu (saat ${u.hour}:00)</div>
-      ${u.gift ? '<div class="ck ok"><b>🎁</b> Deniz bugün kilidi senin için açtı</div>' : ''}
+      ${u.gift ? '<div class="ck ok"><b>🎁</b> Bugün kilit senin için açıldı</div>' : ''}
     </div>
     <button class="b p big" data-go="design" ${u.unlocked ? '' : 'disabled'}>${u.unlocked ? 'Odamı süslemeye başla ✨' : u.taskOk ? 'Akşamı bekliyoruz ♡' : 'Önce buzdolabındaki notlar ♡'}</button>
     ${u.unlocked || u.taskOk ? '' : '<button class="b big" data-go="fridge" style="margin-top:8px">🧊 Buzdolabına git</button>'}
     <h3>Dükkanda neler var?</h3>
     <div class="grid preview">${SHOP.map(id => shopCard(id, false)).join('')}</div>`;
 }
-
-function renderMail() {
-  const el = $('#sheet-mail');
-  const head = back => `<div class="sheet-head">${back ? '<button class="b" data-back>‹ Mektuplar</button>' : '<h2>Mektuplar ♡</h2>'}<button class="x" data-close aria-label="Kapat">×</button></div>`;
-
-  if (ui.letter && S.notes[ui.letter]) {
-    const n = { id: ui.letter, ...S.notes[ui.letter] };
-    const g = n.gift || {};
-    const parts = [g.item && ITEMS[g.item] ? ITEMS[g.item].name : null, g.hearts ? `${g.hearts} ♡` : null].filter(Boolean);
-    const gift = !parts.length ? ''
-      : n.claimed ? `<div class="gift done">🎁 Hediyen alındı: ${esc(parts.join(' + '))}</div>`
-      : `<div class="gift"><button class="b p big" data-claim="${n.id}">🎁 Hediyeni al: ${esc(parts.join(' + '))}</button></div>`;
-    // Aynı mektup zaten açıksa kağıdı yeniden çizme (açılma animasyonu bozulmasın).
-    if (el.dataset.letter === n.id && $('#giftBox')) { $('#giftBox').innerHTML = gift; return; }
-    el.dataset.letter = n.id;
-    el.innerHTML = head(true) + `
-      <article class="paper"><div class="paper-date">${fmtDate(n.showAt || n.createdAt)}</div>
-      <div class="paper-text">${esc(n.text).replace(/\n/g, '<br>')}</div><div class="paper-sign">— Deniz ♡</div></article>
-      <div id="giftBox">${gift}</div>`;
-    return;
-  }
-
-  el.dataset.letter = '';
-  const list = visibleNotes(S);
-  const unread = list.filter(n => !n.readAt);
-  const read = list.filter(n => n.readAt);
-  let h = head(false);
-  if (unread.length) {
-    const first = unread[unread.length - 1];
-    h += `<button class="envelope-big" data-open="${first.id}"><svg viewBox="0 0 88 60" class="art" aria-hidden="true">${ENVELOPE.art}</svg>
-      <b>Deniz'den ${unread.length > 1 ? unread.length + ' yeni mektup' : 'bir mektup'} var</b><span class="mut small">Açmak için dokun</span></button>`;
-  } else if (!read.length) {
-    h += '<div class="empty">Henüz mektup yok.<br>Kapının önüne zarf bırakılırsa burada görünür ♡</div>';
-  }
-  if (read.length) {
-    h += '<h3>Önceki mektuplar</h3>' + read.map(n => {
-      const waiting = (n.gift?.hearts || n.gift?.item) && !n.claimed;
-      return `<button class="letter-row" data-open="${n.id}"><span>${fmtDate(n.showAt || n.createdAt)}${waiting ? ' · 🎁 hediye bekliyor' : ''}</span><b>${esc(firstLine(n.text))}</b></button>`;
-    }).join('');
-  }
-  el.innerHTML = h;
-}
-
-const firstLine = s => { const l = String(s || '').split('\n')[0]; return l.length > 60 ? l.slice(0, 58) + '…' : l; };
 
 function renderMenu() {
   const acct = store?.mode === 'cloud'
@@ -340,17 +289,16 @@ function renderMenu() {
     <h3>Nasıl oynanır?</h3>
     <ul class="rules">
       <li>Bugün yapacaklarını <b>buzdolabına</b> post-it olarak yapıştır. Bitince üstüne dokun, koparıp at.</li>
-      <li>Biten her not <b>+1 ♡</b>. En az ${BONUS_MIN} notun hepsi bitince <b>+${BONUS} ♡</b> bonus.</li>
-      <li>Liste bitince <b>ya da</b> günde <b>${DONE_GOAL} not</b> bitirince, saat <b>${h}:00</b> olunca <b>dekorasyon</b> açılır: kalplerinle eşya al, sürükleyip yerleştir.</li>
+      <li>Biten her not <b>+1 ⭐</b>. En az ${BONUS_MIN} notun hepsi bitince <b>+${BONUS} ⭐</b> bonus.</li>
+      <li>Liste bitince <b>ya da</b> günde <b>${DONE_GOAL} not</b> bitirince, saat <b>${h}:00</b> olunca <b>dekorasyon</b> açılır: yıldızlarınla eşya al, sürükleyip yerleştir.</li>
       <li><b>↻ Her gün</b> işaretli notlar her sabah yeniden gelir.</li>
-      <li>Ders çalışırken kapıdaki <b>Güzin</b> tabelasına dokun ya da <b>⏱ sayacı</b> başlat: <b>Do not disturb</b> asılır, Deniz de görür. Bitince tabelaya tekrar dokun; ne kadar çalıştığın sayacın altındaki geçmişe yazılır.</li>
-      <li><b>Kediyi</b> tıklayarak ya da üstünde parmağını/fareni gezdirerek sev. Her gün ilk sevişte <b>+1 ♡</b>.</li>
+      <li>Ders çalışırken kapıdaki <b>Güzin</b> tabelasına dokun ya da <b>⏱ sayacı</b> başlat: <b>Do not disturb</b> asılır. Bitince tabelaya tekrar dokun; ne kadar çalıştığın sayacın altındaki geçmişe yazılır.</li>
+      <li><b>Kediyi</b> tıklayarak ya da üstünde parmağını/fareni gezdirerek sev. Her gün ilk sevişte <b>+1 ⭐</b>.</li>
       <li>Sol üstteki <b>🪟</b> perdeyi, <b>💡</b> ışığı açıp kapatır. Pencereye ve kapının yanındaki düğmeye dokunmak da olur.</li>
       <li>Lambalara, rafdaki muma, ışık zincirine dokun: açılır/kapanır. Bir şey içerken <b>kupaya</b> dokun, buharı tütsün ☕</li>
       <li><b>Tabloya</b> ve <b>fotoğraf ipine</b> dokunup kendi fotoğraflarını koyabilirsin.</li>
       <li><b>Kitaplara</b> dokunup bilgisayarından bir klasör ya da bir bağlantı (Drive gibi) bağla; sonra dokununca açılır.</li>
       <li><b>Çöp kutusu</b> alırsan sildiğin notlar orada birikir, geri alabilirsin. Dolunca boşaltman gerekir.</li>
-      <li>Kapının önünde zarf görürsen aç, içinde hediye olabilir 💌</li>
     </ul>
     ${S ? `<p class="mut small" style="text-align:center;margin-top:16px">Şimdiye kadar ${S.stats?.done || 0} not bitirdin ♡</p>` : ''}`;
 }
@@ -380,13 +328,13 @@ function completeTodo(id, el) {
   if (bonus) ops.push([`bonus.${day}`, true]);
   const willUnlock = remaining === 0 && (u.timeOk || u.gift);
 
-  fx('+1 ♡', el?.getBoundingClientRect());
+  fx('+1 ⭐', el?.getBoundingClientRect());
   el?.classList.add('tearing');
   setTimeout(() => {
     act(ops);
     if (bonus) burst();
     if (remaining === 0) {
-      const msg = bonus ? `Hepsi bitti! +${BONUS} ♡ bonus` : 'Hepsi bitti ♡';
+      const msg = bonus ? `Hepsi bitti! +${BONUS} ⭐ bonus` : 'Hepsi bitti ♡';
       toast(willUnlock ? msg + ' · Dekorasyon açıldı ✨' : `${msg} · Dekorasyon ${hourAt(u.hour)} açılıyor`);
     }
   }, 460);
@@ -406,7 +354,7 @@ function undoTodo(id) {
   if (take) ops.push(['hearts', INC(-take)]);
   ops.push(['stats.done', INC(-1)]);
   act(ops);
-  if (take > 1) toast(`Geri alındı · −${take} ♡ (bonus da geri alındı)`);
+  if (take > 1) toast(`Geri alındı · −${take} ⭐ (bonus da geri alındı)`);
 }
 
 const hasTrashBin = () => Object.values(S.placed).some(p => p.item === 'trash');
@@ -460,13 +408,13 @@ function exitDesign() {
 function shopCard(id, live) {
   const d = ITEMS[id];
   const ok = S.hearts >= d.price;
-  return `<button class="card-it" ${live ? `data-buy="${id}"` : ''} ${live && ok ? '' : 'disabled'}>${d.tag ? `<span class="tag">${esc(d.tag)}</span>` : ''}<div class="th">${thumbSVG(id)}</div><div class="nm">${esc(d.name)}</div><div class="pr">${d.price} ♡</div></button>`;
+  return `<button class="card-it" ${live ? `data-buy="${id}"` : ''} ${live && ok ? '' : 'disabled'}>${d.tag ? `<span class="tag">${esc(d.tag)}</span>` : ''}<div class="th">${thumbSVG(id)}</div><div class="nm">${esc(d.name)}</div><div class="pr">${d.price} ⭐</div></button>`;
 }
 
 function swatchCard(kind, k, w) {
   const own = kind === 'wall' ? S.ownWall[k] : S.ownFloor[k];
   const cur = (kind === 'wall' ? S.wall : S.floor) === k;
-  const label = cur ? 'Seçili' : own ? 'Seç' : `${w.price} ♡`;
+  const label = cur ? 'Seçili' : own ? 'Seç' : `${w.price} ⭐`;
   const dis = !cur && !own && S.hearts < w.price;
   return `<button class="card-it sw ${cur ? 'on' : ''}" data-sw="${kind}:${k}" ${dis ? 'disabled' : ''}><div class="th">${swatchSVG(kind === 'wall' ? 'wp' : 'fl', k)}</div><div class="nm">${esc(w.name)}</div><div class="pr">${label}</div></button>`;
 }
@@ -482,7 +430,7 @@ function renderDrawer() {
   } else if (ui.tab === 'inv') {
     h = inv.length
       ? `<div class="grid">${inv.map(([k, n]) => `<button class="card-it" data-place="${k}"><span class="qty">${n}</span><div class="th">${thumbSVG(k)}</div><div class="nm">${esc(ITEMS[k].name)}</div><div class="pr">Yerleştir</div></button>`).join('')}</div>`
-      : '<div class="empty">Depon boş. Odadan kaldırdığın ya da Deniz\'in gönderdiği eşyalar burada bekler ♡</div>';
+      : '<div class="empty">Depon boş. Odadan kaldırdığın eşyalar burada bekler ♡</div>';
   } else {
     h = `<h4>Duvar kağıdı</h4><div class="grid">${Object.entries(WALLS).map(([k, w]) => swatchCard('wall', k, w)).join('')}</div>
       <h4>Zemin</h4><div class="grid">${Object.entries(FLOORS).map(([k, w]) => swatchCard('floor', k, w)).join('')}</div>`;
@@ -614,14 +562,12 @@ function onPointerUp() {
 
 function onRoomClick(e) {
   if (ui.design || !S) return;
-  if (e.target.closest('[data-act="mail"]')) { openSheet('mail'); return; }
   if (e.target.closest('[data-act="sign"]')) { toggleDnd(); return; }
   if (e.target.closest('[data-act="light"]')) { toggleLight(); return; }
   const g = e.target.closest('[data-pid]');
   if (!g) return;
   const item = g.dataset.item;
   if (item === 'fridge') { openSheet('fridge'); return; }
-  if (item === 'door' && unreadNotes(S).length) { openSheet('mail'); return; }
   if (item === 'window') { toggleCurtain(); return; }
   if (item === 'cat') { petCat(g.dataset.pid, e.clientX, e.clientY, false); return; }
   const pid = g.dataset.pid, def = ITEMS[item];
@@ -741,7 +687,7 @@ function petCat(pid, x, y, soft) {
   const day = dayKey(now());
   if (S.petDay !== day) {
     act([['petDay', day], ['hearts', INC(1)]]);
-    toast('Kedi seni çok sevdi ♡ Bugünün kedi kalbi: +1 ♡');
+    toast('Kedi seni çok sevdi ♡ Bugünün kedi yıldızı: +1 ⭐');
   }
 }
 
@@ -1305,28 +1251,6 @@ function beep() {
   } catch (e) {}
 }
 
-/* ---------- Mektuplar ---------- */
-
-function openLetter(id) {
-  const n = S.notes[id];
-  if (!n) return;
-  ui.letter = id;
-  renderMail();
-  if (!n.readAt) act([[`notes.${id}.readAt`, Date.now()]]);
-}
-
-function claimGift(id) {
-  const n = S.notes[id];
-  if (!n || n.claimed) return;
-  const g = n.gift || {};
-  const ops = [[`notes.${id}.claimed`, true]];
-  if (g.hearts) ops.push(['hearts', INC(g.hearts)]);
-  if (g.item && ITEMS[g.item]) ops.push([`inventory.${g.item}`, INC(1)]);
-  act(ops);
-  burst();
-  toast(g.item && ITEMS[g.item] ? `${ITEMS[g.item].name} depona eklendi ♡ Dekorasyonda yerleştirebilirsin` : `+${g.hearts} ♡`);
-}
-
 /* ---------- Küçük efektler ---------- */
 
 function fx(text, rect) {
@@ -1343,7 +1267,7 @@ function burst() {
   for (let i = 0; i < 16; i++) {
     const s = document.createElement('div');
     s.className = 'fx';
-    s.textContent = '♡';
+    s.textContent = i % 2 ? '⭐' : '✦';
     s.style.left = (innerWidth / 2 + (Math.random() - .5) * 240) + 'px';
     s.style.top = (innerHeight / 2 + (Math.random() - .5) * 140) + 'px';
     s.style.fontSize = (16 + Math.random() * 20) + 'px';
@@ -1532,10 +1456,9 @@ function setupStatic() {
     if (del) deleteLog(del.dataset.logdel);
   });
   $('#tPresets').innerHTML = PRESETS.map(([m, l]) => `<button class="tab" data-preset="${m}:${l}">${m} dk${l === 'Mola' ? ' mola' : ''}</button>`).join('');
-  $('#mailBtn').onclick = () => openSheet('mail');
   $('#menuBtn').onclick = () => openSheet('menu');
   $('#doneDesign').onclick = exitDesign;
-  $('#today').onclick = e => openSheet(e.target.closest('.mailnote') ? 'mail' : 'fridge');
+  $('#today').onclick = () => openSheet('fridge');
   $('#today').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet('fridge'); } };
   $('#sheetBack').onclick = closeSheet;
 
@@ -1564,13 +1487,6 @@ function setupStatic() {
   $('#sheet-fridge').addEventListener('keydown', e => {
     const pt = e.target.closest('.postit');
     if (pt && e.target === pt && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); completeTodo(pt.dataset.tid, pt); }
-  });
-  $('#sheet-mail').addEventListener('click', e => {
-    const o = e.target.closest('[data-open]');
-    if (o) { openLetter(o.dataset.open); return; }
-    if (e.target.closest('[data-back]')) { ui.letter = null; renderMail(); return; }
-    const c = e.target.closest('[data-claim]');
-    if (c) claimGift(c.dataset.claim);
   });
   $('#sheet-photos').addEventListener('click', e => {
     const pic = e.target.closest('[data-ph]');

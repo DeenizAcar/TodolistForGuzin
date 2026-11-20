@@ -26,8 +26,7 @@
     <div class="brand"><span class="long">Güzin'in Odası</span><span class="short">Odam</span> <span class="beat">♡</span></div>
     <div class="top-r">
       <button class="chip timer-chip" id="timerBtn" aria-label="Odak sayacı ve çalışma geçmişi"><span id="timerIc">⏱</span><span id="timerTxt">25:00</span></button>
-      <button class="chip" id="heartsBtn" aria-label="Kalplerin">♡ 0</button>
-      <button class="icon-btn" id="mailBtn" aria-label="Mektuplar">💌<span class="badge" id="mailBadge" hidden></span></button>
+      <button class="chip" id="heartsBtn" aria-label="Yıldızların">⭐ 0</button>
       <button class="icon-btn" id="menuBtn" aria-label="Ayarlar">⋯</button>
     </div>
   </header>
@@ -44,7 +43,7 @@
     <aside class="drawer" id="drawer" hidden>
       <div class="dr-head">
         <div><b>Dekorasyon ♡</b><div class="mut small">Eşyaya dokun, sürükleyip yerleştir</div></div>
-        <div class="dr-r"><span class="chip" id="drHearts">♡ 0</span><button class="b p" id="doneDesign">Bitti</button></div>
+        <div class="dr-r"><span class="chip" id="drHearts">⭐ 0</span><button class="b p" id="doneDesign">Bitti</button></div>
       </div>
       <div class="tabs" id="drTabs"></div>
       <div class="dr-body" id="drBody"></div>
@@ -119,7 +118,6 @@
 <section class="sheet" id="sheet-trash" hidden aria-label="Çöp kutusu"></section>
 <input type="file" id="photoFile" accept="image/*" hidden>
 <section class="sheet" id="sheet-info" hidden aria-label="Dekorasyon"></section>
-<section class="sheet" id="sheet-mail" hidden aria-label="Mektuplar"></section>
 <section class="sheet" id="sheet-menu" hidden aria-label="Ayarlar"></section>
 
 <div class="overlay" id="loading"><div class="ov-card"><div class="spin">♡</div><p>Oda hazırlanıyor...</p></div></div>
@@ -135,7 +133,7 @@
 <div class="overlay" id="denied" hidden>
   <div class="ov-card">
     <h1>Kapı kilitli ♡</h1>
-    <p id="deniedMsg">Bu oda sadece Güzin ve Deniz için.</p>
+    <p id="deniedMsg">Bu hesapla odaya girilemiyor.</p>
     <button class="b big" id="switchBtn">Başka hesapla gir</button>
   </div>
 </div>

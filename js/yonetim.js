@@ -1,11 +1,11 @@
-// Deniz paneli: odayı izle, mektup ve hediye bırak, kilidi aç, gerekirse düzelt ya da sıfırla.
+// Yönetim paneli: odayı izle, kilidi aç, gerekirse düzelt ya da sıfırla.
 
 import { createStore, DEL } from './store.js';
-import { ITEMS, SHOP, GIFTS, WALLS, FLOORS, defaultState } from './catalog.js';
+import { ITEMS, WALLS, FLOORS, defaultState } from './catalog.js';
 import { roomSVG } from './room.js';
 import { setupServiceWorker } from './sw-update.js';
 import {
-  dayKey, uid, now, fridgeList, unlockInfo, isDone, esc, fmtDate, normalize, pad, dndActive, fmtDur,
+  dayKey, now, fridgeList, unlockInfo, isDone, esc, normalize, dndActive, fmtDur,
   timerState, timerRemaining, mmss, hm, dayLabel, studySessions, studyTotals, safeColor,
 } from './logic.js';
 
@@ -50,6 +50,7 @@ function onUser(u) {
 
 function onState(st) {
   S = normalize(st);
+  if (S.notes && Object.keys(S.notes).length) act([['notes', DEL]]);
   $('#loading').hidden = true;
   $('#denied').hidden = true;
   render();
@@ -70,9 +71,7 @@ function render() {
   renderStatus();
   const d = now();
   const { open } = fridgeList(S, dayKey(d));
-  const unread = Object.values(S.notes).filter(n => (n.showAt || 0) <= Date.now() && !n.readAt).length;
-  $('#room').innerHTML = roomSVG(S, { now: d, postits: open.map(t => safeColor(t.color)), unread, dnd: dndActive(S), photoData });
-  renderNotes();
+  $('#room').innerHTML = roomSVG(S, { now: d, postits: open.map(t => safeColor(t.color)), dnd: dndActive(S), photoData });
   renderTodos();
   renderManage();
   renderStudy();
@@ -112,17 +111,17 @@ function renderStatus() {
   const total = u.open.length + u.doneToday.length;
   const placed = Object.values(S.placed).filter(p => ITEMS[p.item] && !ITEMS[p.item].fixed).length;
   const lockTxt = u.unlocked
-    ? (u.gift && !(u.taskOk && u.timeOk) ? 'Bugün kilidi sen açtın 🎁' : 'Açık ✨ odasını süsleyebilir')
+    ? (u.gift && !(u.taskOk && u.timeOk) ? 'Bugün kilit panelden açıldı 🎁' : 'Açık ✨ odasını süsleyebilir')
     : u.taskOk ? `Görev tamam (${u.doneToday.length} not), saat ${u.hour}:00 bekleniyor` : `${Math.min(u.open.length, Math.max(0, 5 - u.doneToday.length))} not daha bitirmeli`;
   const dnd = dndActive(S);
   const dndMin = dnd ? Math.floor((Date.now() - S.dnd.since) / 60000) : 0;
   const door = dnd
-    ? `<div class="door on">📚 Kapıda <b>Do not disturb</b> asılı, ders çalışıyor (${dndMin < 1 ? 'yeni başladı' : fmtDur(dndMin)}). Şimdi rahatsız etme ♡</div>`
+    ? `<div class="door on">📚 Kapıda <b>Do not disturb</b> asılı, ders çalışıyor (${dndMin < 1 ? 'yeni başladı' : fmtDur(dndMin)}).</div>`
     : '<div class="door">🚪 Kapı açık, tabelada "Güzin" yazıyor.</div>';
   $('#status').innerHTML = `
     <h2>Güzin bugün</h2>
     <div class="stats">
-      <div class="stat"><b>${S.hearts} ♡</b><span>kalbi var</span></div>
+      <div class="stat"><b>${S.hearts} ⭐</b><span>yıldızı var</span></div>
       <div class="stat"><b>${total ? `${u.doneToday.length}/${total}` : '–'}</b><span>bugünkü not</span></div>
       <div class="stat"><b>${placed}</b><span>eşya odada</span></div>
     </div>
@@ -140,32 +139,13 @@ function renderStatus() {
   $('#hourSel').onchange = e => act([['settings.eveningHour', Number(e.target.value)]]);
 }
 
-function noteStatus(n) {
-  const t = Date.now();
-  if ((n.showAt || 0) > t) return ['wait', `⏳ ${fmtDate(n.showAt)} tarihinde görünecek`];
-  if (!n.readAt) return ['new', '📬 Kapının önünde, henüz açmadı'];
-  return ['read', `💌 Okudu · ${fmtDate(n.readAt)}`];
-}
-
 const delBtn = (key, label, cls = 'del', armLabel = 'Emin misin? Sil') => `<button class="${cls} ${armed === key ? 'arm' : ''}" data-rm="${key}">${armed === key ? armLabel : label}</button>`;
-
-function renderNotes() {
-  const list = Object.entries(S.notes).map(([id, n]) => ({ id, ...n })).sort((a, b) => (b.showAt || 0) - (a.showAt || 0));
-  $('#notes').innerHTML = list.length ? list.map(n => {
-    const [cls, txt] = noteStatus(n);
-    const g = n.gift || {};
-    const parts = [g.item && ITEMS[g.item] ? ITEMS[g.item].name : null, g.hearts ? `${g.hearts} ♡` : null].filter(Boolean);
-    const giftTxt = parts.length ? `🎁 ${parts.join(' + ')} · ${n.claimed ? 'aldı' : 'henüz almadı'}` : '';
-    return `<div class="nrow"><div class="meta"><span class="st ${cls}">${txt}</span>${delBtn('note:' + n.id, 'Sil')}</div>
-      <div class="tx">${esc(n.text)}</div>${giftTxt ? `<div class="g">${esc(giftTxt)}</div>` : ''}</div>`;
-  }).join('') : '<p class="mut small">Henüz mektup yok. Açılış günü için bir hoş geldin mektubu bırakmaya ne dersin? ♡</p>';
-}
 
 function renderTodos() {
   const day = dayKey(now());
   const { open, doneToday } = fridgeList(S, day);
   const all = [...open, ...doneToday];
-  $('#todos').innerHTML = all.length ? `<div class="tlist">${all.map(t => `<div class="tl-it ${isDone(t, day) ? 'done' : ''}"><i style="background:${esc(t.color)}"></i>${esc(t.text)}<small>${t.from === 'deniz' ? 'D♡ ' : ''}${t.repeat ? '↻' : ''}</small>${delBtn('todo:' + t.id, '×', 'x-del')}</div>`).join('')}</div>`
+  $('#todos').innerHTML = all.length ? `<div class="tlist">${all.map(t => `<div class="tl-it ${isDone(t, day) ? 'done' : ''}"><i style="background:${esc(t.color)}"></i>${esc(t.text)}<small>${t.repeat ? '↻' : ''}</small>${delBtn('todo:' + t.id, '×', 'x-del')}</div>`).join('')}</div>`
     : '<p class="mut small">Buzdolabında not yok.</p>';
 }
 
@@ -186,7 +166,7 @@ function renderManage() {
     <h3>Satın alınan duvar kağıdı ve zeminler</h3>
     <div class="chips">${[...walls.map(k => chip('wall:' + k, WALLS[k].name)), ...floors.map(k => chip('floor:' + k, FLOORS[k].name))].join('') || none('Sadece başlangıçtakiler var.')}</div>
     <h3>Her şeyi sıfırla</h3>
-    <p class="mut small" style="margin:0 0 8px">Kalpler, eşyalar, notlar, mektuplar ve duvar kağıtları silinir, oda ilk günkü haline (5 ♡) döner. Güzin'e vermeden önce denemeleri temizlemek için.</p>
+    <p class="mut small" style="margin:0 0 8px">Yıldızlar, eşyalar, notlar, fotoğraflar ve duvar kağıtları silinir, oda ilk günkü haline (5 ⭐) döner.</p>
     ${delBtn('reset', 'Odayı baştan kur', 'b danger', 'Emin misin? Her şey silinecek')}`;
 }
 
@@ -195,7 +175,6 @@ function remove(key) {
   const i = key.indexOf(':');
   const kind = i < 0 ? key : key.slice(0, i);
   const id = i < 0 ? '' : key.slice(i + 1);
-  if (kind === 'note') return act([[`notes.${id}`, DEL]]);
   if (kind === 'todo') return act([[`todos.${id}`, DEL]]);
   if (kind === 'placed') return act([[`placed.${id}`, DEL]]);
   if (kind === 'inv') return act([[`inventory.${id}`, DEL]]);
@@ -204,13 +183,8 @@ function remove(key) {
   if (kind === 'reset') {
     store.replace(defaultState());
     Object.keys(photoData).forEach(id => store.delPhoto(id));
-    toast('Oda ilk günkü haline döndü ♡');
+    toast('Oda ilk günkü haline döndü');
   }
-}
-
-function itemOptions() {
-  const opt = k => `<option value="${k}">${esc(ITEMS[k].name)}</option>`;
-  return `<option value="">Yok</option><optgroup label="Sadece senden (dükkanda yok)">${GIFTS.map(opt).join('')}</optgroup><optgroup label="Dükkan eşyaları">${SHOP.map(opt).join('')}</optgroup>`;
 }
 
 function toast(text) {
@@ -222,44 +196,6 @@ function toast(text) {
 }
 
 function setup() {
-  $('#nItem').innerHTML = itemOptions();
-  $('#nWhen').onchange = e => {
-    const later = e.target.value === 'later';
-    $('#atWrap').hidden = !later;
-    if (later && !$('#nAt').value) {
-      const d = new Date(Date.now() + 864e5);
-      $('#nAt').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T21:00`;
-    }
-  };
-  $('#noteForm').onsubmit = e => {
-    e.preventDefault();
-    if (!S) return;
-    const text = $('#nText').value.trim();
-    if (!text) return;
-    let showAt = Date.now();
-    if ($('#nWhen').value === 'later') {
-      const t = new Date($('#nAt').value).getTime();
-      if (!t) { $('#nMsg').textContent = 'Tarih seçmeyi unutma.'; return; }
-      showAt = t;
-    }
-    // İstediğin kadar kalp yazılabilir (tam sayı, 0–9999).
-    const hearts = Math.max(0, Math.min(9999, Math.floor(Number($('#nHearts').value) || 0)));
-    const item = $('#nItem').value || null;
-    act([[`notes.${uid()}`, { text, createdAt: Date.now(), showAt, gift: hearts || item ? { hearts, item } : null }]]);
-    $('#nText').value = '';
-    $('#nHearts').value = '';
-    $('#nItem').value = '';
-    $('#nMsg').textContent = '';
-    toast(showAt > Date.now() + 60000 ? `Mektup ${fmtDate(showAt)} tarihinde kapının önünde olacak ♡` : 'Mektup kapının önünde ♡');
-  };
-  $('#todoForm').onsubmit = e => {
-    e.preventDefault();
-    const text = $('#tText').value.trim();
-    if (!text || !S) return;
-    act([[`todos.${uid()}`, { text, color: '#ffd1e3', from: 'deniz', repeat: false, done: false, createdAt: Date.now() }]]);
-    $('#tText').value = '';
-    toast('Buzdolabına yapıştırıldı ♡');
-  };
   $('#heartForm').onsubmit = e => {
     e.preventDefault();
     if (!S) return;
@@ -267,7 +203,7 @@ function setup() {
     if (Number.isNaN(v)) return;
     act([['hearts', v]]);
     $('#hVal').blur();
-    toast(`Güzin'in kalbi artık ${v} ♡`);
+    toast(`Yıldız sayısı artık ${v} ⭐`);
   };
   document.addEventListener('click', e => {
     const un = e.target.closest('[data-unlock]');

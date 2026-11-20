@@ -590,28 +590,35 @@ const teapotArt = ({ on = false } = {}) => `
 
 /* ---------- Deniz'in hediyeleri (dükkanda yok) ---------- */
 
+// Papatya buketi (eski "gül buketi"nin yerine; aynı kimlikle, odadakiler kendiliğinden dönüşür).
+const daisy = (x, y) => [0, 45, 90, 135, 180, 225, 270, 315].map(a => {
+  const px = r1(x + Math.sin(a * Math.PI / 180) * 8), py = r1(y - Math.cos(a * Math.PI / 180) * 8);
+  return `<ellipse class="thin" cx="${px}" cy="${py}" rx="4.2" ry="7" fill="#fff" transform="rotate(${a} ${px} ${py})"/>`;
+}).join('') + `<circle class="thin" cx="${x}" cy="${y}" r="5.5" fill="${C.yellow}"/>`;
 const rosesArt = `
   <path d="M42 90L30 40M42 90L42 28M42 90L56 44" fill="none" style="stroke:${C.greenD}"/>
   <path class="thin" d="M36 66C24 64 20 56 22 50C30 52 34 58 36 66Z" fill="${C.green}"/>
   <path class="thin" d="M48 62C60 60 64 52 62 46C54 48 50 54 48 62Z" fill="${C.green}"/>
-  ${[[30, 38, C.red], [42, 25, '#ff8fae'], [56, 42, C.red]].map(([x, y, c]) => `<circle cx="${x}" cy="${y}" r="13" fill="${c}"/><path d="M${x - 6} ${y}Q${x} ${y - 8} ${x + 6} ${y}Q${x} ${y + 6} ${x - 2} ${y}" fill="none" class="thin"/>`).join('')}
+  ${daisy(29, 39)}${daisy(57, 43)}${daisy(42, 25)}
   <path d="M26 84H58C60 100 62 114 54 128H30C22 114 24 100 26 84Z" fill="#d7efff"/>
   <rect x="22" y="80" width="40" height="8" rx="4" fill="#eaf6ff"/>
-  <path class="ns" d="${heart(42, 98, 16)}" fill="${C.rose}"/>`;
+  <path class="ns" d="${star(42, 106, 8)}" fill="${C.yellow}"/>`;
 
+// Yıldız balon (eski "kalp balon").
 const balloonArt = `
   <g class="balloon-bob">
     <path d="M42 90C36 120 50 146 40 172C34 190 44 200 42 206" fill="none" class="thin"/>
-    <path d="${heart(42, 6, 80)}" fill="${C.red}"/>
-    <path d="M17 30C19 20 27 15 34 17" fill="none" style="stroke:#fff;stroke-width:5;opacity:.8"/>
-    <path class="thin" d="M37 80H47L42 90Z" fill="${C.red}"/>
+    <path d="${[...Array(10)].map((_, i) => { const a = i * Math.PI / 5, r = i % 2 ? 17 : 38; return `${i ? 'L' : 'M'}${r1(42 + Math.sin(a) * r)} ${r1(44 - Math.cos(a) * r)}`; }).join('')}Z" fill="${C.yellow}"/>
+    <path d="M30 26L36 20" fill="none" style="stroke:#fff;stroke-width:5;opacity:.85"/>
+    <path class="thin" d="M37 80H47L42 90Z" fill="${C.yellow}"/>
   </g>`;
 
-const neonText = (x, t) => `<text x="${x}" y="80" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="800" font-size="64" fill="#ffe4f1" style="stroke:#ff4f9a;stroke-width:3;paint-order:stroke">${t}</text>`;
-const neonOff = (x, t) => `<text x="${x}" y="80" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="800" font-size="64" fill="#f6e6ee" style="stroke:#d9a7bc;stroke-width:3;paint-order:stroke">${t}</text>`;
-const neonArt = ({ on = true } = {}) => on
-  ? `<g filter="url(#neon)">${neonText(52, 'G')}<path d="${heart(115, 26, 58)}" fill="#ffe4f1" style="stroke:#ff4f9a;stroke-width:3"/>${neonText(178, 'D')}</g>`
-  : `<g>${neonOff(52, 'G')}<path d="${heart(115, 26, 58)}" fill="#f6e6ee" style="stroke:#d9a7bc;stroke-width:3"/>${neonOff(178, 'D')}</g>`;
+// Neon "Güzin ✦" (eski "G ♡ D" neonu).
+const neonText = (x, t, on) => `<text x="${x}" y="74" text-anchor="middle" font-family="Nunito, sans-serif" font-weight="800" font-size="54" fill="${on ? '#ffe4f1' : '#f6e6ee'}" style="stroke:${on ? '#ff4f9a' : '#d9a7bc'};stroke-width:3;paint-order:stroke">${t}</text>`;
+const neonArt = ({ on = true } = {}) => {
+  const body = `${neonText(96, 'Güzin', on)}<path d="${star(198, 52, 20)}" fill="${on ? '#fff1b8' : '#f6e6ee'}" style="stroke:${on ? '#ffb020' : '#d9a7bc'};stroke-width:3"/>`;
+  return on ? `<g filter="url(#neon)">${body}</g>` : `<g>${body}</g>`;
+};
 
 const envelopeArt = `
   <rect x="2" y="2" width="84" height="56" rx="8" fill="#fff"/>
@@ -663,9 +670,9 @@ export const ITEMS = {
   momo:       { name: 'Momo', layer: 'deco', w: 88, h: 98, price: 22, art: momoArt, tag: 'Avatar' },
   appa:       { name: 'Appa', layer: 'deco', w: 320, h: 156, price: 80, art: appaArt, tag: 'Avatar' },
 
-  roses:      { name: 'Gül buketi', layer: 'deco', w: 84, h: 132, gift: true, art: rosesArt },
-  balloon:    { name: 'Kalp balon', layer: 'deco', w: 84, h: 210, gift: true, art: balloonArt },
-  neon:       { name: 'Neon G ♡ D', layer: 'wall', w: 230, h: 110, gift: true, noFlip: true, art: neonArt, toggle: true, glow: [{ cx: 115, cy: 55, r: 160, c: 'glowPink' }] },
+  roses:      { name: 'Papatya buketi', layer: 'deco', w: 84, h: 132, price: 8, art: rosesArt },
+  balloon:    { name: 'Yıldız balon', layer: 'deco', w: 84, h: 210, price: 6, art: balloonArt },
+  neon:       { name: 'Neon Güzin ✦', layer: 'wall', w: 230, h: 110, price: 18, noFlip: true, art: neonArt, toggle: true, glow: [{ cx: 115, cy: 55, r: 160, c: 'glowPink' }] },
 };
 
 export const SHOP = Object.keys(ITEMS).filter(k => !ITEMS[k].fixed && !ITEMS[k].gift);
@@ -756,7 +763,6 @@ export function defaultState() {
     },
     inventory: {},
     todos: {},
-    notes: {},
     bonus: {},
     unlock: {},
     settings: { eveningHour: 18 },

@@ -2,11 +2,11 @@
 // Kendi dosyalarımız: her istekte sunucuya "değişti mi?" diye sorulur (no-cache),
 // böylece yeni sürüm yayınlanınca sayfa ile kod asla karışmaz. İnternet yoksa önbellekten.
 // Firebase ve fontlar: sürümlü adresler, değişmezler; önce önbellek.
-const CACHE = 'oda-v6';
+const CACHE = 'oda-v7';
 const ASSETS = [
-  './', './index.html', './deniz.html', './manifest.webmanifest',
-  './css/style.css', './css/deniz.css',
-  './js/app.js', './js/deniz.js', './js/store.js', './js/logic.js', './js/catalog.js', './js/room.js', './js/config.js', './js/sw-update.js',
+  './', './index.html', './yonetim.html', './manifest.webmanifest',
+  './css/style.css', './css/yonetim.css',
+  './js/app.js', './js/yonetim.js', './js/store.js', './js/logic.js', './js/catalog.js', './js/room.js', './js/config.js', './js/sw-update.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 

@@ -130,13 +130,6 @@ export function studyTotals(sessions, t = Date.now()) {
 export const BONUS_MIN = 3;
 export const BONUS = 3;
 
-export function visibleNotes(S, t = Date.now()) {
-  return Object.entries(S.notes || {})
-    .map(([id, n]) => ({ id, ...n }))
-    .filter(n => (n.showAt || 0) <= t)
-    .sort((a, b) => (b.showAt || 0) - (a.showAt || 0));
-}
-export const unreadNotes = (S, t = Date.now()) => visibleNotes(S, t).filter(n => !n.readAt);
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -162,7 +155,7 @@ export function skyPhase(d = now()) {
 // Eski verilerde eksik alan kalmasın.
 export function normalize(st) {
   const S = st || {};
-  for (const k of ['placed', 'inventory', 'todos', 'notes', 'bonus', 'unlock', 'settings', 'stats', 'ownWall', 'ownFloor', 'studyLog', 'trash', 'opened', 'listDone']) {
+  for (const k of ['placed', 'inventory', 'todos', 'bonus', 'unlock', 'settings', 'stats', 'ownWall', 'ownFloor', 'studyLog', 'trash', 'opened', 'listDone']) {
     if (typeof S[k] !== 'object' || S[k] === null) S[k] = {};
   }
   if (typeof S.timer !== 'object' || S.timer === null) S.timer = {};
