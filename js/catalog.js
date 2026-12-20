@@ -719,8 +719,8 @@ export function defsSVG() {
 // Açılıp kapanan eşyalar (lamba, mum, kupa buharı): kayıtlı değer yoksa eşyanın varsayılanı.
 export const itemOn = (p, def) => (typeof p?.on === 'boolean' ? p.on : def?.toggle !== false);
 
-// Depodaki eşyanın satış fiyatı: alış fiyatının yarısı (yukarı yuvarlanır, en az 1).
-export const sellPrice = id => Math.max(1, Math.ceil((ITEMS[id]?.price || 0) / 2));
+// Depodaki eşyanın satış fiyatı: dükkan fiyatının tamamı.
+export const sellPrice = id => ITEMS[id]?.price || 0;
 
 export const artOf = (def, ctx = {}) => (typeof def.art === 'function' ? def.art(ctx) : def.art);
 

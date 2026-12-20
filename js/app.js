@@ -485,7 +485,7 @@ async function sellFromInventory(id) {
   if (n > 1) buttons.push({ value: 'all', label: `${n} tanesini sat (+${each * n} ⭐)` });
   const pick = await askConfirm({
     title: `${d.name} satılsın mı?`,
-    text: `Depoda ${n} adet var, tanesi ${each} ⭐ eder (dükkan fiyatının yarısı). Satılan eşya geri gelmez, istersen dükkandan yeniden alırsın.`,
+    text: `Depoda ${n} adet var, tanesi ${each} ⭐ eder (aldığın fiyat). Satılan eşya geri gelmez, istersen dükkandan yeniden alırsın.`,
     buttons,
   });
   if (!pick) return;

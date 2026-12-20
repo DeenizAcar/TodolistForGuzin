@@ -2,7 +2,7 @@
 
 ## Şu anki durum (2026-12-20)
 
-- **Yapılan:** depodaki eşyaları onaylı satma (yarı fiyat) ve depoda olan eşyayı alırken uyarı.
+- **Yapılan:** depodaki eşyaları onaylı satma (tam fiyat) ve depoda olan eşyayı alırken uyarı.
 - **Nerede kalındı:** iş bitti, yarım kalan bir şey yok.
 - **Sıradaki adım:** yok; yeni istek bekleniyor.
 - **Bekleyen onay:** yok.

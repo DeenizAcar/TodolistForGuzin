@@ -2,7 +2,7 @@
 // Kendi dosyalarımız: her istekte sunucuya "değişti mi?" diye sorulur (no-cache),
 // böylece yeni sürüm yayınlanınca sayfa ile kod asla karışmaz. İnternet yoksa önbellekten.
 // Firebase ve fontlar: sürümlü adresler, değişmezler; önce önbellek.
-const CACHE = 'oda-v8';
+const CACHE = 'oda-v9';
 const ASSETS = [
   './', './index.html', './yonetim.html', './manifest.webmanifest',
   './css/style.css', './css/yonetim.css',
