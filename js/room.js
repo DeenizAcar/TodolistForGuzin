@@ -1,7 +1,7 @@
 // Odayı tek bir SVG olarak çizer. Hem Güzin'in sayfası hem Deniz paneli kullanır.
 
 import { ITEMS, STAGE, ENVELOPE, defsSVG, artOf, itemOn } from './catalog.js';
-import { skyPhase } from './logic.js';
+import { skyPhase, unlockInfo } from './logic.js';
 
 const ORDER = { wall: 0, rug: 1, floor: 2, deco: 3 };
 
@@ -25,7 +25,7 @@ export function roomSVG(S, o = {}) {
   const phase = skyPhase(now);
   const curtain = !!S.curtain;
   const lightOn = !!S.light;
-  const ctx = { now, phase, postits: o.postits || [], dnd: !!o.dnd, swing: !!o.swing, curtain, light: lightOn };
+  const ctx = { now, phase, postits: o.postits || [], dnd: !!o.dnd, swing: !!o.swing, curtain, light: lightOn, worthy: unlockInfo(S, now).goal };
   const placed = sortedPlaced(S);
   // Kedi gibi yerinde durmayan eşyaların o anki konumu/pozu (sadece ekranda, kaydedilmez).
   const ov = o.overrides || {};

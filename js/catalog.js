@@ -2,6 +2,8 @@
 // Her eşya kendi kutusunda (0..w, 0..h) çizilir. Kontur rengi ve kalınlığı CSS'ten gelir
 // (.art *), konturu olmasın istenen parçalar "ns", ince olanlar "thin" sınıfı alır.
 
+import { doomMaskArt, mjolnirArt, ironHelmetArt, reactorArt, ironSuitArt, herbieArt } from './marvel.js';
+
 export const STAGE = { W: 1000, H: 900, WALL: 610 };
 
 export const C = {
@@ -668,7 +670,14 @@ export const ITEMS = {
   elements:   { name: 'Dört element posteri', layer: 'wall', w: 150, h: 180, price: 9, art: elementsArt, tag: 'Avatar' },
   glider:     { name: 'Hava göçebesi planörü', layer: 'wall', w: 80, h: 260, price: 14, art: gliderArt, tag: 'Avatar' },
   momo:       { name: 'Momo', layer: 'deco', w: 88, h: 98, price: 22, art: momoArt, tag: 'Avatar' },
-  appa:       { name: 'Appa', layer: 'deco', w: 320, h: 156, price: 80, art: appaArt, tag: 'Avatar' },
+  appa:       { name: 'Appa', layer: 'deco', w: 320, h: 156, price: 80, art: appaArt, tag: 'Avatar', fly: true },
+
+  reactor:    { name: 'Ark reaktörü', layer: 'wall', w: 90, h: 90, price: 14, art: reactorArt, toggle: true, tag: 'Marvel', glow: [{ cx: 45, cy: 45, r: 110, c: 'glowBlue' }] },
+  doomMask:   { name: 'Doctor Doom maskesi', layer: 'wall', w: 100, h: 120, price: 20, art: doomMaskArt, toggle: true, tag: 'Marvel', glow: [{ cx: 50, cy: 58, r: 90, c: 'glowGreen' }] },
+  ironHelmet: { name: 'Iron Man kaskı', layer: 'deco', w: 92, h: 102, price: 22, art: ironHelmetArt, toggle: true, tag: 'Marvel' },
+  mjolnir:    { name: 'Mjolnir', layer: 'deco', w: 100, h: 94, price: 25, art: mjolnirArt, tag: 'Marvel' },
+  herbie:     { name: 'H.E.R.B.I.E.', layer: 'deco', w: 96, h: 106, price: 40, art: herbieArt, tag: 'Marvel', fly: true },
+  ironSuit:   { name: 'Iron Man zırhı', layer: 'floor', w: 152, h: 280, price: 90, art: ironSuitArt, toggle: true, tag: 'Marvel', glow: [{ cx: 76, cy: 112, r: 120, c: 'glowBlue' }] },
 
   roses:      { name: 'Papatya buketi', layer: 'deco', w: 84, h: 132, price: 8, art: rosesArt },
   balloon:    { name: 'Yıldız balon', layer: 'deco', w: 84, h: 210, price: 6, art: balloonArt },
@@ -685,6 +694,7 @@ export const WALLS = {
   hearts:  { name: 'Lila kalpler', price: 8 },
   clouds:  { name: 'Bulutlar', price: 8 },
   stars:   { name: 'Yıldızlı gece', price: 10 },
+  latveria: { name: 'Latverya', price: 12 },
 };
 export const FLOORS = {
   wood:    { name: 'Parke', price: 0 },
@@ -700,7 +710,7 @@ export function defsSVG() {
   const planks = (a, b, line) => `<rect width="220" height="52" fill="${a}"/><rect y="26" width="220" height="26" fill="${b}"/><path d="M0 1H220M0 27H220M70 1V27M180 27V52" stroke="${line}" stroke-width="2.5"/>`;
   return `
   ${sky('day', '#8fd0ff', '#d9f1ff')}${sky('dawn', '#ffc6d9', '#cfe8ff')}${sky('sunset', '#ff8f9e', '#ffcf94')}${sky('night', '#232457', '#4b3f86')}
-  ${glow('glow', '#fff1b8', '#ffd98a')}${glow('glowPink', '#ffc4e0', '#ff6fae')}
+  ${glow('glow', '#fff1b8', '#ffd98a')}${glow('glowPink', '#ffc4e0', '#ff6fae')}${glow('glowBlue', '#d8f8ff', '#5cc8ff')}${glow('glowGreen', '#d6ffc9', '#5fe06a')}
   <linearGradient id="floorShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a2d42" stop-opacity=".16"/><stop offset="1" stop-color="#5a2d42" stop-opacity="0"/></linearGradient>
   <linearGradient id="wallShade" x1="0" x2="1"><stop offset="0" stop-color="#5a2d42" stop-opacity=".09"/><stop offset=".12" stop-color="#5a2d42" stop-opacity="0"/><stop offset=".88" stop-color="#5a2d42" stop-opacity="0"/><stop offset="1" stop-color="#5a2d42" stop-opacity=".09"/></linearGradient>
   <filter id="neon" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="3.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -710,6 +720,7 @@ export function defsSVG() {
   ${pat('wp-hearts', 80, 80, `<rect width="80" height="80" fill="#f0e8ff"/><path d="${heart(20, 12, 20)}" fill="#e0d0ff"/><path d="${heart(60, 52, 20)}" fill="#e0d0ff"/>`)}
   ${pat('wp-clouds', 220, 150, `<rect width="220" height="150" fill="#e2f1ff"/>${cloud(30, 40, 1)}${cloud(140, 110, .8)}`)}
   ${pat('wp-stars', 90, 90, `<rect width="90" height="90" fill="#3a3466"/><path d="${star(20, 22, 6)}" fill="#fff3c4"/><circle cx="64" cy="18" r="2" fill="#fff"/><path d="${star(62, 64, 4.5)}" fill="#ffd6e5"/><circle cx="24" cy="70" r="2.2" fill="#fff"/>`)}
+  ${pat('wp-latveria', 80, 80, `<rect width="80" height="80" fill="#3f6b50"/><path d="M40 8L62 40L40 72L18 40Z" fill="none" stroke="#a9b8ad" stroke-width="2.5"/><circle cx="40" cy="40" r="5" fill="#a9b8ad"/><circle cx="0" cy="0" r="4" fill="#57876a"/><circle cx="80" cy="80" r="4" fill="#57876a"/>`)}
   ${pat('fl-wood', 220, 52, planks('#e9b98c', '#e4b083', '#cf9a68'))}
   ${pat('fl-light', 220, 52, planks('#f5ddbb', '#f0d4ad', '#dcb98b'))}
   ${pat('fl-carpet', 24, 24, `<rect width="24" height="24" fill="#f6c4d5"/><circle cx="6" cy="6" r="2" fill="#f0afc5"/><circle cx="18" cy="18" r="2" fill="#f0afc5"/>`)}

@@ -408,7 +408,7 @@ function exitDesign() {
 function shopCard(id, live) {
   const d = ITEMS[id];
   const ok = S.hearts >= d.price;
-  return `<button class="card-it" ${live ? `data-buy="${id}"` : ''} ${live && ok ? '' : 'disabled'}>${d.tag ? `<span class="tag">${esc(d.tag)}</span>` : ''}<div class="th">${thumbSVG(id)}</div><div class="nm">${esc(d.name)}</div><div class="pr">${d.price} ⭐</div></button>`;
+  return `<button class="card-it" ${live ? `data-buy="${id}"` : ''} ${live && ok ? '' : 'disabled'}>${d.tag ? `<span class="tag tag-${esc(d.tag)}">${esc(d.tag)}</span>` : ''}<div class="th">${thumbSVG(id)}</div><div class="nm">${esc(d.name)}</div><div class="pr">${d.price} ⭐</div></button>`;
 }
 
 function swatchCard(kind, k, w) {
@@ -622,6 +622,8 @@ function onRoomClick(e) {
   if (def?.photos) { openPhotos(pid); return; }
   if (item === 'trash') { openSheet('trash'); return; }
   if (item === 'appa') { yipYip(pid, e.clientX, e.clientY); return; }
+  if (item === 'herbie') { herbieSays(pid, e.clientX, e.clientY); return; }
+  if (item === 'mjolnir') { liftMjolnir(g, e.clientX, e.clientY); return; }
   if (def && 'toggle' in def && item !== 'shelf') { toggleItem(pid); return; }
   g.classList.remove('wiggle');
   g.getBoundingClientRect();
@@ -767,14 +769,14 @@ let flyRAF = 0;
 let flyLast = 0;
 
 function syncFlyers() {
-  const ids = Object.entries(S.placed).filter(([, p]) => p.item === 'appa').map(([pid]) => pid);
+  const ids = Object.entries(S.placed).filter(([, p]) => ITEMS[p.item]?.fly).map(([pid]) => pid);
   for (const id of [...flyers.keys()]) if (!ids.includes(id)) flyers.delete(id);
   if (ui.design) return;
   const t = performance.now();
   for (const id of ids) {
     if (flyers.has(id)) continue;
     const p = S.placed[id];
-    flyers.set(id, { x: p.x, y: p.y, flip: !!p.flip, mode: 'float', until: t + rand(2000, 5000) });
+    flyers.set(id, { item: p.item, x: p.x, y: p.y, flip: !!p.flip, mode: 'float', until: t + rand(2000, 5000) });
   }
   if (flyers.size && !flyRAF && !reduceMotion) { flyLast = t; flyRAF = requestAnimationFrame(flyLoop); }
 }
@@ -790,8 +792,9 @@ function flyLoop(ts) {
   if (ui.design || !S || !flyers.size) return;
   const dt = Math.min(0.1, (ts - flyLast) / 1000);
   flyLast = ts;
-  const { W, WALL } = STAGE, d = ITEMS.appa;
+  const { W, WALL } = STAGE;
   for (const [id, f] of flyers) {
+    const d = ITEMS[f.item];
     const x0 = f.x, y0 = f.y, flip0 = f.flip;
     if (f.mode === 'fly') {
       const dx = f.tx - f.x, dy = f.ty - f.y, dist = Math.hypot(dx, dy);
@@ -826,6 +829,26 @@ function yipYip(pid, x, y) {
   sparkHearts(x, y, 4);
   const f = flyers.get(pid);
   if (f && f.mode === 'float') f.until = 0;
+}
+
+/* ---------- Marvel ---------- */
+
+function herbieSays(pid, x, y) {
+  const n = unlockInfo(S, now()).open.length;
+  bubble(n ? `Bip bop! ${n} not kaldı` : 'Bip bop! Hepsi tamam ✨', x, y);
+  const f = flyers.get(pid);
+  if (f && f.mode === 'float') f.until = 0;
+}
+
+// Mjolnir'i sadece layık olan kaldırır: o gün DONE_GOAL not bitirmek gerekir.
+function liftMjolnir(g, x, y) {
+  const u = unlockInfo(S, now());
+  const cls = u.goal ? 'lift' : 'stuck';
+  g.classList.remove('lift', 'stuck');
+  g.getBoundingClientRect();
+  g.classList.add(cls);
+  setTimeout(() => g.classList.remove(cls), 1300);
+  bubble(u.goal ? '⚡ Layıksın!' : `Henüz layık değilsin (${u.doneToday.length}/${DONE_GOAL})`, x, y);
 }
 
 /* ---------- Tablo ve fotoğraf ipi: fotoğraflar ---------- */

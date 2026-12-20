@@ -398,3 +398,13 @@ h3{font-size:15px;margin:18px 0 8px;font-weight:800;color:var(--acc)}
 @media (max-width:420px){.brand{font-size:18px}.dock-btn{font-size:14px}}
 @media (max-height:520px) and (min-aspect-ratio:4/3){.today{display:none}.top{padding-top:6px}.dock{padding-bottom:6px}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* ---------- Marvel ---------- */
+.card-it .tag-Marvel{background:#c9384f}
+.bubble{white-space:nowrap}
+#room .it-mjolnir,#room .it-herbie,#room .it-ironSuit,#room .it-ironHelmet,#room .it-reactor,#room .it-doomMask{cursor:pointer}
+.mj{transform-box:fill-box;transform-origin:50% 100%}
+.stuck .mj{animation:stuck .5s}
+.lift .mj{animation:lift 1.3s ease-in-out}
+@keyframes stuck{20%,60%{transform:rotate(-3deg)}40%,80%{transform:rotate(3deg)}}
+@keyframes lift{45%,60%{transform:translateY(-90px) rotate(-14deg)}}
