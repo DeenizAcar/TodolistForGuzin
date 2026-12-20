@@ -91,6 +91,18 @@ h3{font-size:15px;margin:18px 0 8px;font-weight:800;color:var(--acc)}
 .card-it.on{border-color:var(--acc)}
 .card-it .qty{position:absolute;top:4px;right:6px;font-size:11px;font-weight:800;background:var(--acc);color:var(--on-acc);border-radius:999px;padding:0 6px}
 .card-it.sw .th{height:52px}
+/* Depo: eşya kartı + altında sat düğmesi */
+.inv-it{display:flex;flex-direction:column;gap:5px}
+.inv-it .card-it{flex:1;width:100%}
+.sell{border:2px solid var(--line);background:var(--card);color:var(--tx);border-radius:12px;min-height:34px;padding:4px 6px;font-size:12px;font-weight:800;cursor:pointer}
+.sell:hover{border-color:var(--acc2)}
+.sell:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+/* Onay penceresi */
+.confirm{border:2px solid var(--line);border-radius:24px;background:var(--card);color:var(--tx);padding:20px;width:min(380px,90vw)}
+.confirm::backdrop{background:var(--back)}
+.confirm p{font-size:14px;margin:10px 0 16px}
+.cf-btns{display:flex;flex-direction:column;gap:8px}
+.cf-btns .b{width:100%;padding:11px}
 .dr-body h4{margin:12px 0 8px;font-size:13px;color:var(--mut)}
 .empty{color:var(--mut);font-size:14px;text-align:center;padding:18px 10px}
 

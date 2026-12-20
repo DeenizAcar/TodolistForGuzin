@@ -1,7 +1,7 @@
 // Güzin'in odası: buzdolabı listesi, yıldızlar (para birimi), akşam dekorasyonu.
 
 import { createStore, INC, DEL } from './store.js';
-import { ITEMS, WALLS, FLOORS, SHOP, STAGE, TRASH_CAP, defaultState, clampPos, spawnPos, thumbSVG, swatchSVG, itemOn, clockAngles } from './catalog.js';
+import { ITEMS, WALLS, FLOORS, SHOP, STAGE, TRASH_CAP, defaultState, clampPos, spawnPos, thumbSVG, swatchSVG, itemOn, clockAngles, sellPrice } from './catalog.js';
 import { roomSVG } from './room.js';
 import { setupServiceWorker } from './sw-update.js';
 import {
@@ -429,7 +429,7 @@ function renderDrawer() {
     h = `<div class="grid">${SHOP.map(id => shopCard(id, true)).join('')}</div>`;
   } else if (ui.tab === 'inv') {
     h = inv.length
-      ? `<div class="grid">${inv.map(([k, n]) => `<button class="card-it" data-place="${k}"><span class="qty">${n}</span><div class="th">${thumbSVG(k)}</div><div class="nm">${esc(ITEMS[k].name)}</div><div class="pr">Yerleştir</div></button>`).join('')}</div>`
+      ? `<div class="grid">${inv.map(([k, n]) => `<div class="inv-it"><button class="card-it" data-place="${k}"><span class="qty">${n}</span><div class="th">${thumbSVG(k)}</div><div class="nm">${esc(ITEMS[k].name)}</div><div class="pr">Yerleştir</div></button><button class="sell" data-sell="${k}" aria-label="${esc(ITEMS[k].name)} sat, ${sellPrice(k)} yıldız">Sat · ${sellPrice(k)} ⭐</button></div>`).join('')}</div>`
       : '<div class="empty">Depon boş. Odadan kaldırdığın eşyalar burada bekler ♡</div>';
   } else {
     h = `<h4>Duvar kağıdı</h4><div class="grid">${Object.entries(WALLS).map(([k, w]) => swatchCard('wall', k, w)).join('')}</div>
@@ -441,14 +441,59 @@ function renderDrawer() {
   body.scrollTop = sc;
 }
 
-function buy(id) {
+async function buy(id) {
   const d = ITEMS[id];
   if (!d || S.hearts < d.price) return;
+  // Aynısı depoda duruyorsa boşuna yıldız harcamasın diye sor.
+  const have = S.inventory[id] || 0;
+  if (have > 0) {
+    const pick = await askConfirm({
+      title: 'Depoda zaten var',
+      text: `Depoda ${have} adet ${d.name} duruyor. Onu bedava yerleştirebilirsin; yine de yenisini almak istersen ${d.price} ⭐ harcarsın.`,
+      buttons: [{ value: 'place', label: 'Depodakini yerleştir' }, { value: 'buy', label: `Yenisini al (−${d.price} ⭐)` }],
+    });
+    if (pick === 'place') { placeFromInventory(id); return; }
+    if (pick !== 'buy' || S.hearts < d.price) return;
+  }
   const pid = uid();
   const [x, y] = spawnPos(d);
   ui.sel = pid;
   act([['hearts', INC(-d.price)], [`placed.${pid}`, { item: id, x, y, z: Date.now() }]]);
   toast(`${d.name} odana geldi ♡ Sürükleyip yerleştir`);
+}
+
+// Onay penceresi: seçilen düğmenin değerini döndürür, vazgeçilirse null.
+function askConfirm({ title, text, buttons }) {
+  return new Promise(resolve => {
+    const d = document.createElement('dialog');
+    d.className = 'confirm';
+    d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2><p>${esc(text)}</p><div class="cf-btns">${buttons.map((b, i) => `<button class="b ${i ? '' : 'p'}" value="${esc(b.value)}">${esc(b.label)}</button>`).join('')}<button class="b" value="" autofocus>Vazgeç</button></div></form>`;
+    d.addEventListener('click', e => { if (e.target === d) d.close(''); });
+    d.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
+    d.addEventListener('close', () => { d.remove(); resolve(d.returnValue || null); });
+    document.body.appendChild(d);
+    d.showModal();
+  });
+}
+
+async function sellFromInventory(id) {
+  const d = ITEMS[id];
+  const n = S.inventory[id] || 0;
+  if (!d || n < 1) return;
+  const each = sellPrice(id);
+  const buttons = [{ value: 'one', label: n > 1 ? `1 tane sat (+${each} ⭐)` : `Sat (+${each} ⭐)` }];
+  if (n > 1) buttons.push({ value: 'all', label: `${n} tanesini sat (+${each * n} ⭐)` });
+  const pick = await askConfirm({
+    title: `${d.name} satılsın mı?`,
+    text: `Depoda ${n} adet var, tanesi ${each} ⭐ eder (dükkan fiyatının yarısı). Satılan eşya geri gelmez, istersen dükkandan yeniden alırsın.`,
+    buttons,
+  });
+  if (!pick) return;
+  // Onay beklerken başka cihazda yerleştirilmiş ya da satılmış olabilir.
+  const count = Math.min(S.inventory[id] || 0, pick === 'all' ? n : 1);
+  if (count < 1) { toast('Bu eşya artık depoda değil'); return; }
+  act([[`inventory.${id}`, INC(-count)], ['hearts', INC(each * count)]]);
+  toast(`${count > 1 ? `${count} ` : ''}${d.name} satıldı · +${each * count} ⭐`);
 }
 
 function placeFromInventory(id) {
@@ -1514,6 +1559,8 @@ function setupStatic() {
     if (t) { ui.tab = t.dataset.tab; $('#drBody').scrollTop = 0; renderDrawer(); return; }
     const b = e.target.closest('[data-buy]');
     if (b) { buy(b.dataset.buy); return; }
+    const sell = e.target.closest('[data-sell]');
+    if (sell) { sellFromInventory(sell.dataset.sell); return; }
     const p = e.target.closest('[data-place]');
     if (p) { placeFromInventory(p.dataset.place); return; }
     const s = e.target.closest('[data-sw]');
