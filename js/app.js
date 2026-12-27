@@ -3,6 +3,7 @@
 import { createStore, INC, DEL } from './store.js';
 import { ITEMS, WALLS, FLOORS, SHOP, STAGE, TRASH_CAP, defaultState, clampPos, spawnPos, thumbSVG, swatchSVG, itemOn, clockAngles, sellPrice } from './catalog.js';
 import { roomSVG } from './room.js';
+import { NB_NAME, NB_PRIZE, NB_HITS, takenList, visitOps, giveBackOps, pelinsuSVG, letterHTML } from './neighbor.js';
 import { setupServiceWorker } from './sw-update.js';
 import {
   dayKey, uid, now, POSTIT_COLORS, POSTIT_PALETTE, hslToHex, inkFor, safeColor, fridgeList, unlockInfo,
@@ -78,6 +79,7 @@ function onState(st) {
   $('#denied').hidden = true;
   if (!ui.pruned) { ui.pruned = true; prune(); }
   render();
+  neighborVisit();
 }
 
 function onError(e) {
@@ -113,6 +115,7 @@ function tick(force) {
   if (!force && k === ui.lastMin) return;
   ui.lastMin = k;
   render();
+  neighborVisit();
 }
 
 /* ---------- Çizim ---------- */
@@ -150,6 +153,7 @@ function renderRoom() {
   svg.innerHTML = roomSVG(S, {
     now: d, design: ui.design, selected: ui.design ? ui.sel : null,
     postits: open.map(t => safeColor(t.color)),
+    unread: ['miss', 'bare'].includes(S.nb.msg?.kind) && !ui.design,
     dnd: dndActive(S), swing: Date.now() < ui.swingUntil,
     overrides: ui.design ? null : { ...catOverrides(), ...flyerOverrides() }, photoData,
   });
@@ -196,6 +200,7 @@ function renderToday() {
     ${total ? `<div class="bar"><i style="width:${Math.round(done / total * 100)}%"></i></div>` : ''}
     ${minis ? `<div class="minis">${minis}</div>` : ''}
     <div class="st">${statusLine(u)}</div>
+    ${takenList(S).length ? `<button class="b nb-line" data-nb>💅 ${NB_NAME} ${takenList(S).length} eşyanı aldı · ${S.nb.fight ? 'güreş tut!' : `${NB_HITS - (S.nb.hits || 0)} notla bir eşya geri`}</button>` : ''}
     ${dndActive(S) ? `<div class="st">📚 Kapıda "Do not disturb" asılı · ${dndLabel()}</div>` : ''}`;
 }
 
@@ -298,6 +303,7 @@ function renderMenu() {
       <li>Lambalara, rafdaki muma, ışık zincirine dokun: açılır/kapanır. Bir şey içerken <b>kupaya</b> dokun, buharı tütsün ☕</li>
       <li><b>Tabloya</b> ve <b>fotoğraf ipine</b> dokunup kendi fotoğraflarını koyabilirsin.</li>
       <li><b>Kitaplara</b> dokunup bilgisayarından bir klasör ya da bir bağlantı (Drive gibi) bağla; sonra dokununca açılır.</li>
+      <li><b>Yan komşun Pelinsu</b> iki gün üst üste uğramazsan eşyalarından ödünç alır. Güreş tutarak ve not bitirerek geri alırsın, hiçbiri kaybolmaz.</li>
       <li><b>Çöp kutusu</b> alırsan sildiğin notlar orada birikir, geri alabilirsin. Dolunca boşaltman gerekir.</li>
     </ul>
     ${S ? `<p class="mut small" style="text-align:center;margin-top:16px">Şimdiye kadar ${S.stats?.done || 0} not bitirdin ♡</p>` : ''}`;
@@ -332,6 +338,7 @@ function completeTodo(id, el) {
   el?.classList.add('tearing');
   setTimeout(() => {
     act(ops);
+    neighborHit(id);
     if (bonus) burst();
     if (remaining === 0) {
       const msg = bonus ? `Hepsi bitti! +${BONUS} ⭐ bonus` : 'Hepsi bitti ♡';
@@ -353,6 +360,11 @@ function undoTodo(id) {
   take = Math.min(take, Math.max(0, S.hearts));
   if (take) ops.push(['hearts', INC(-take)]);
   ops.push(['stats.done', INC(-1)]);
+  // Bu not Pelinsu'ya darbe sayıldıysa darbe de geri alınır.
+  if (t.nbHit) {
+    ops.push([`todos.${id}.nbHit`, DEL]);
+    if (takenList(S).length) ops.push(['nb.hits', INC(-1)]);
+  }
   act(ops);
   if (take > 1) toast(`Geri alındı · −${take} ⭐ (bonus da geri alındı)`);
 }
@@ -608,6 +620,8 @@ function onPointerUp() {
 function onRoomClick(e) {
   if (ui.design || !S) return;
   if (e.target.closest('[data-act="sign"]')) { toggleDnd(); return; }
+  if (e.target.closest('[data-act="mail"]')) { openNeighbor(S.nb.msg?.kind || 'miss'); return; }
+  if (e.target.closest('[data-act="nb"]')) { openNeighbor('theft'); return; }
   if (e.target.closest('[data-act="light"]')) { toggleLight(); return; }
   const g = e.target.closest('[data-pid]');
   if (!g) return;
@@ -829,6 +843,134 @@ function yipYip(pid, x, y) {
   sparkHearts(x, y, 4);
   const f = flyers.get(pid);
   if (f && f.mode === 'float') f.until = 0;
+}
+
+/* ---------- Yan komşu Pelinsu ---------- */
+
+// Günde bir kez, sunucudaki güncel oda okunarak bakılır; eski önbellek yüzünden
+// (ör. dün öbür cihazdan girmişse) haksız yere eşya alınmasın. İnternet yoksa hiçbir şey olmaz.
+async function neighborVisit() {
+  if (!S || document.hidden || ui.nbBusy) return;
+  const day = dayKey(now());
+  if (S.nb.last !== day) {
+    ui.nbBusy = true;
+    try {
+      const st = await store.fresh();
+      const ops = st ? visitOps(normalize(st), day) : [];
+      if (ops.length) await Promise.race([act(ops), new Promise(r => setTimeout(r, 1500))]);
+    } catch (e) { /* çevrimdışı: sonra yeniden denenir */ }
+    ui.nbBusy = false;
+  }
+  const kind = S?.nb.msg?.kind;
+  if (!kind || ui.nbSeen || ui.nbOpen || ui.design) return;
+  ui.nbSeen = true;
+  if (kind === 'intro' || kind === 'theft') openNeighbor(kind);
+  else toast(`💌 ${NB_NAME} kapına not bırakmış`);
+}
+
+function neighborDialog(html) {
+  const d = document.createElement('dialog');
+  d.className = 'confirm nb';
+  d.innerHTML = html;
+  d.addEventListener('keydown', e => { if (e.key === 'Escape') e.stopPropagation(); });
+  d.addEventListener('close', () => { d.remove(); ui.nbOpen = false; });
+  d.addEventListener('click', e => { if (e.target.closest('[data-nbx]')) d.close(); });
+  document.body.appendChild(d);
+  ui.nbOpen = true;
+  d.showModal();
+  return d;
+}
+
+// Sonraki pencere, bu gerçekten kapandıktan sonra açılsın.
+function closeThen(d, fn) {
+  d.addEventListener('close', fn);
+  d.close();
+}
+
+function openNeighbor(kind) {
+  if (!S || ui.nbOpen) return;
+  const theft = kind === 'theft';
+  if (theft && !takenList(S).length) return;
+  const fight = theft && S.nb.fight;
+  const title = { intro: 'Kapının altından bir not atıldı 💌', miss: 'Kapındaki not 💌', bare: 'Kapındaki not 💌', theft: `${NB_NAME} odana girmiş!` }[kind];
+  const d = neighborDialog(`<div class="nb-pic">${pelinsuSVG('smug')}</div><h2>${title}</h2>
+    <div class="${theft ? '' : 'nb-note'}">${letterHTML(S, kind)}</div>
+    <div class="cf-btns">${fight ? '<button class="b p" data-nbf>💪 Güreş tut!</button>' : ''}<button class="b ${fight ? '' : 'p'}" data-nbx>${theft ? (fight ? 'Sonra' : 'Tamam') : 'Uyuz şey 🙄'}</button></div>`);
+  // Kapanınca not okunmuş sayılır; Pelinsu ancak tanışma notundan sonra eşya alabilir.
+  d.addEventListener('close', () => {
+    if (!S?.nb.msg) return;
+    const ops = [['nb.msg', DEL]];
+    if (kind === 'intro') ops.push(['nb.met', true]);
+    act(ops);
+  });
+  const f = d.querySelector('[data-nbf]');
+  if (f) f.onclick = () => closeThen(d, () => wrestle(0));
+}
+
+// İp çekme: hızlı hızlı dokun, eşyayı kendine çek. Kaybedilmez; süre biterse biraz önde yeniden başlanır.
+function wrestle(tries) {
+  const t = S && S.nb.fight && takenList(S)[0];
+  if (!t || ui.nbOpen) return;
+  const start = Math.min(75, 45 + tries * 10);
+  let pos = start, left = 10, over = false;
+  const d = neighborDialog(`<div class="nb-pic pull">${pelinsuSVG('pull')}</div><h2>Çek, çek, çek!</h2>
+    <div class="nb-rope"><span class="nb-zone"></span><div class="nb-item">${thumbSVG(t.p.item)}</div></div>
+    <div class="nb-ends"><span>${NB_NAME}</span><b class="nb-time">10 sn</b><span>Sen</span></div>
+    <div class="cf-btns"><button class="b p nb-tap" data-nbt>ÇEK!</button><button class="b" data-nbx>Vazgeç</button></div>`);
+  const item = d.querySelector('.nb-item'), btn = d.querySelector('[data-nbt]');
+  const draw = () => { item.style.left = pos + '%'; };
+  const stop = setInterval(() => {
+    left -= .05;
+    pos = Math.max(8, pos - .5);
+    d.querySelector('.nb-time').textContent = `${Math.max(0, Math.ceil(left))} sn`;
+    draw();
+    if (left <= 0) finish(false);
+  }, 50);
+  d.addEventListener('close', () => clearInterval(stop));
+  btn.onclick = () => {
+    if (over) return;
+    pos = Math.min(92, pos + 4.5);
+    draw();
+    if (pos >= 92) finish(true);
+  };
+  draw();
+  function finish(win) {
+    if (over) return;
+    over = true;
+    clearInterval(stop);
+    if (win) { d.close(); neighborGive(true); return; }
+    d.querySelector('h2').textContent = 'Az kalsın alıyordun!';
+    d.querySelector('.cf-btns').innerHTML = '<button class="b p" data-again>Bir daha! 💪</button><button class="b" data-nbx>Sonra</button>';
+    d.querySelector('[data-again]').onclick = () => closeThen(d, () => wrestle(tries + 1));
+  }
+}
+
+function neighborGive(byFight) {
+  const { ops, def, last } = giveBackOps(S);
+  if (!def) return;
+  if (byFight && !last) ops.push(['nb.fight', DEL]);
+  act(ops);
+  burst();
+  if (!last) { toast(`💪 ${def.name} geri geldi! ${NB_NAME}'da ${takenList(S).length} eşyan kaldı`); return; }
+  setTimeout(() => {
+    if (ui.nbOpen) return;
+    neighborDialog(`<div class="nb-pic">${pelinsuSVG('sad')}</div><h2>${esc(def.name)} geri geldi!</h2>
+      <p class="nb-say">"İyi be, al hepsini. Zaten bana yakışmamıştı."</p>
+      <p>Eşyalarının hepsi yerinde. ${NB_NAME} özür niyetine <b>+${NB_PRIZE} ⭐</b> bıraktı.</p>
+      <div class="cf-btns"><button class="b p" data-nbx>Bir daha gelme 😌</button></div>`);
+  }, 700);
+}
+
+// Biten her not bir yastık darbesi; NB_HITS darbede bir eşya geri gelir.
+function neighborHit(id) {
+  if (!takenList(S).length) {
+    if (S.todos[id]?.nbHit) act([[`todos.${id}.nbHit`, DEL]]);
+    return;
+  }
+  const hits = (S.nb.hits || 0) + 1;
+  act([['nb.hits', INC(1)], [`todos.${id}.nbHit`, true]]);
+  if (hits >= NB_HITS) neighborGive(false);
+  else toast(`💥 ${NB_NAME}'ya yastık darbesi! ${NB_HITS - hits} not daha, bir eşya geri`);
 }
 
 /* ---------- Marvel ---------- */
@@ -1526,8 +1668,8 @@ function setupStatic() {
   $('#tPresets').innerHTML = PRESETS.map(([m, l]) => `<button class="tab" data-preset="${m}:${l}">${m} dk${l === 'Mola' ? ' mola' : ''}</button>`).join('');
   $('#menuBtn').onclick = () => openSheet('menu');
   $('#doneDesign').onclick = exitDesign;
-  $('#today').onclick = () => openSheet('fridge');
-  $('#today').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet('fridge'); } };
+  $('#today').onclick = e => (e.target.closest('[data-nb]') ? openNeighbor('theft') : openSheet('fridge'));
+  $('#today').onkeydown = e => { if (e.target.closest('[data-nb]')) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSheet('fridge'); } };
   $('#sheetBack').onclick = closeSheet;
 
   document.addEventListener('click', e => {

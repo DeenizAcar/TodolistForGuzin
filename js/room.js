@@ -1,6 +1,7 @@
 // Odayı tek bir SVG olarak çizer. Hem Güzin'in sayfası hem Deniz paneli kullanır.
 
 import { ITEMS, STAGE, ENVELOPE, defsSVG, artOf, itemOn } from './catalog.js';
+import { ghostSVG } from './neighbor.js';
 import { skyPhase, unlockInfo } from './logic.js';
 
 const ORDER = { wall: 0, rug: 1, floor: 2, deco: 3 };
@@ -76,6 +77,7 @@ export function roomSVG(S, o = {}) {
     <rect y="${WALL}" width="${W}" height="60" fill="url(#floorShade)"/>
     <rect x="-4" y="${WALL - 12}" width="${W + 8}" height="16" fill="#fff" stroke="#6b3d52" stroke-width="3"/>
     ${items}
+    ${ghostSVG(S)}
     ${light}
     ${env}
   </g>

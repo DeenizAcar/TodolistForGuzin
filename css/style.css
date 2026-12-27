@@ -408,3 +408,25 @@ h3{font-size:15px;margin:18px 0 8px;font-weight:800;color:var(--acc)}
 .lift .mj{animation:lift 1.3s ease-in-out}
 @keyframes stuck{20%,60%{transform:rotate(-3deg)}40%,80%{transform:rotate(3deg)}}
 @keyframes lift{45%,60%{transform:translateY(-90px) rotate(-14deg)}}
+
+/* ---------- Yan komşu ---------- */
+#room .ghost{cursor:pointer}
+.app.design #room .ghost{pointer-events:none}
+.nb-line{margin-top:8px;width:100%}
+.nb{max-height:92dvh;overflow:auto}
+.nb h2{text-align:center}
+.nb-pic{text-align:center}
+.nb-pic svg{width:130px;height:auto}
+.nb-pic.pull svg{animation:stuck .4s infinite}
+.nb-note{background:#ffe3ee;color:#5a2d42;border-radius:6px 18px 6px 18px;padding:4px 16px;margin:12px 0 16px;transform:rotate(-1deg);font-family:Caveat,cursive}
+.nb-note p{font-size:20px;line-height:1.25;margin:10px 0}
+.nb-sig{text-align:right;font-weight:700}
+.nb-say{font-weight:700;text-align:center}
+.nb-rope{position:relative;height:84px;margin:12px 0 4px;touch-action:manipulation}
+.nb-rope::before{content:"";position:absolute;left:0;right:0;top:50%;height:6px;margin-top:-3px;border-radius:9px;background:#d9a273}
+.nb-zone{position:absolute;right:0;top:8px;bottom:8px;width:16%;border:3px dashed var(--acc);border-radius:14px}
+.nb-item{position:absolute;top:8px;width:68px;height:68px;margin-left:-34px;transition:left .08s linear}
+.nb-item svg{width:100%;height:100%}
+.nb-ends{display:flex;justify-content:space-between;font-size:13px;font-weight:700;margin-bottom:12px}
+.nb-tap{font-size:22px;padding:18px!important;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+@media (prefers-reduced-motion:reduce){.nb-pic.pull svg{animation:none}}

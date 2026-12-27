@@ -62,6 +62,8 @@ function localStore() {
       write();
       h.onState(clone(state));
     },
+    // Önbellekten değil, asıl kaynaktan okunan güncel hal.
+    async fresh() { return clone(state); },
     // Bütün odayı verilen hale getirir (birleştirmeden, üstüne yazar).
     async replace(data) {
       state = clone(data);
@@ -147,6 +149,7 @@ async function cloudStore() {
       }
       return F.setDoc(ref, root, { merge: true }).catch(err => h.onError(err));
     },
+    async fresh() { return (await F.getDocFromServer(ref)).data(); },
     replace(data) {
       return F.setDoc(ref, data).catch(err => h.onError(err));
     },

@@ -2,6 +2,7 @@
 
 import { createStore, DEL } from './store.js';
 import { ITEMS, WALLS, FLOORS, defaultState } from './catalog.js';
+import { takenList, giveAllOps, names } from './neighbor.js';
 import { roomSVG } from './room.js';
 import { setupServiceWorker } from './sw-update.js';
 import {
@@ -75,6 +76,18 @@ function render() {
   renderTodos();
   renderManage();
   renderStudy();
+  renderNeighbor();
+}
+
+function renderNeighbor() {
+  const nb = S.nb, n = takenList(S).length;
+  const last = nb.last ? nb.last.split('-').reverse().join('.') : 'henüz yok';
+  $('#nb').innerHTML = `
+    <p class="small">Odaya son giriş: <b>${esc(last)}</b><br>
+    ${nb.off ? 'Durduruldu, eşya almıyor.' : nb.met ? 'İki gün üst üste girilmezse eşya alır (en fazla 3).' : 'Tanışma notu henüz okunmadı, o zamana kadar eşya almaz.'}<br>
+    ${n ? `Elinde: <b>${esc(names(S))}</b>` : 'Elinde eşya yok.'}</p>
+    <div class="btn-row"><button class="b" data-nbp="off">${nb.off ? "Pelinsu'yu geri çağır" : "Pelinsu'yu durdur"}</button>
+    ${n ? '<button class="b p" data-nbp="give">Hepsini geri ver</button>' : ''}</div>`;
 }
 
 function renderStudy() {
@@ -211,6 +224,12 @@ function setup() {
       const on = un.dataset.unlock === 'on';
       act([[`unlock.${dayKey(now())}`, on ? true : DEL]]);
       toast(on ? 'Bugün dekorasyon onun için açık 🎁' : 'Kilit normale döndü');
+      return;
+    }
+    const nbp = e.target.closest('[data-nbp]')?.dataset.nbp;
+    if (nbp && S) {
+      if (nbp === 'give') { act(giveAllOps(S)); toast('Eşyalar yerine kondu'); }
+      else { const off = !S.nb.off; act([['nb.off', off]]); toast(off ? 'Pelinsu durduruldu' : 'Pelinsu geri geldi'); }
       return;
     }
     const rm = e.target.closest('[data-rm]');
