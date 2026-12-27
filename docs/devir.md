@@ -2,7 +2,7 @@
 
 ## Şu anki durum (2026-12-27)
 
-- **Son yapılan:** Yan komşu Pelinsu (`js/neighbor.js`). İlk girişte tanışma notu; not okunduktan sonra 1 gün girilmezse kapıya not, 2 gün girilmezse 1 eşya, sonraki her gün +1 (elinde en fazla 3). Final haftası (`FINALS`, 4-10 Ocak 2027 varsayıldı, Deniz'den teyit bekliyor) en fazla 1. Güreş ilk eşyayı, sonra her 2 not bir eşyayı geri getirir; hepsi dönünce +3 yıldız.
+- **Son yapılan:** Yan komşu Pelinsu (`js/neighbor.js`). İlk girişte tanışma notu; not okunduktan sonra 1 gün girilmezse kapıya not, 2 gün girilmezse 1 eşya, sonraki her gün +1 (elinde en fazla 3). Final haftası (`FINALS`, 4-10 Ocak 2027, Deniz onayladı) en fazla 1. Güreş ilk eşyayı, sonra her 2 not bir eşyayı geri getirir; hepsi dönünce +3 yıldız.
 - Eşyalar silinmez, `nb.taken` içinde durur. Canlılar, fotoğraflı/klasörlü eşyalar ve çöp kutusu alınmaz. Panelde durdur / hepsini geri ver var. Fidye fotoğrafı istenmedi.
 - Ana odaya kim girerse girsin giriş sayılır; Deniz izlemek için `/yonetim` kullanmalı.
 
